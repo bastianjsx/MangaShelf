@@ -9,7 +9,7 @@ The project focuses on combining practical collection-management features with a
 [![Live Demo](https://img.shields.io/badge/Visit-Live_Demo-2EA44F?style=for-the-badge&logo=vercel&logoColor=white)](https://manga-shelf-bas.vercel.app/)
 
 ## Preview
-[Project Screenshot](./assets/cover_veiw.png)
+[Project Screenshot](./assets/cover_view.png)
 [Project Screenshot](./assets/spine_view.png)
 
 ## Features
