@@ -8,9 +8,13 @@ The project focuses on combining practical collection-management features with a
 
 [![Live Demo](https://img.shields.io/badge/Visit-Live_Demo-2EA44F?style=for-the-badge&logo=vercel&logoColor=white)](https://manga-shelf-bas.vercel.app/)
 
+---
+
 ## Preview
 <img src="./assets/cover_view.png" width="800" alt="Manga Cover View">
 <img src="./assets/spine_view.png" width="800" alt="Manga Spine View">
+
+---
 
 ## Features
 
@@ -40,6 +44,8 @@ The project focuses on combining practical collection-management features with a
 | AniList GraphQL API | Manga metadata and reading list integration |
 | Oxlint | High-performance JavaScript and TypeScript linter |
 
+---
+
 ## Technical Highlights
 
 - **Component-Based Architecture:** UI components are organized cleanly by domain: bookshelf tiers, book covers and spines, modals, search, and layout controls.
@@ -48,6 +54,8 @@ The project focuses on combining practical collection-management features with a
 - **Modal Lifecycle & Accessibility:** Shared `useModalDialog` hook provides unified body scroll locking without layout shift, `Escape` key handling, `aria-modal` compliance, and focus trap with previous-focus restoration.
 - **Data Persistence & Versioned Migrations:** A versioned envelope format validates storage data, isolates corrupted entries to prevent data loss, and supports automated migrations across schema versions.
 - **Responsive 3D Bookshelf:** Shelves dynamically recalculate book and spine capacity per tier using `ResizeObserver`, distributing volumes cleanly across a 4-shelf pagination system.
+
+---
 
 ## Project Structure
 
@@ -99,6 +107,8 @@ bookshelf-reading-tracker/
 └── vite.config.ts
 ```
 
+---
+
 ## Getting Started
 
 ### Prerequisites
@@ -134,6 +144,8 @@ Open the local URL printed by Vite in your terminal.
 | `npm run lint` | Run Oxlint |
 | `npm test` | Run the Node.js test suite |
 
+---
+
 ## AniList Integration
 
 MangaShelf uses the [AniList GraphQL API](https://anilist.gitbook.io/anilist-apiv2-docs/) to retrieve manga metadata and interact with a user's manga list.
@@ -147,6 +159,8 @@ To connect an account:
 
 For a custom deployment, configure an AniList OAuth application and ensure its redirect settings match the deployed application URL. The application also supports direct token submission through its login interface.
 
+---
+
 ## Data & Synchronization Notes
 
 - The personal collection and display preferences are stored in browser `localStorage`.
@@ -154,6 +168,8 @@ For a custom deployment, configure an AniList OAuth application and ensure its r
 - Supported reading-status and progress changes can be synchronized with AniList.
 - Locally managed information, such as owned volumes and shelf presentation preferences, is maintained separately from AniList data.
 - Local browser storage does not automatically synchronize between devices.
+
+---
 
 ## Testing
 
