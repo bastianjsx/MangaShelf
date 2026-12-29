@@ -32,6 +32,7 @@ import { SpineFace } from '../book/BookSpine';
 import { findNearestBookId, type BookSpot } from '../book/bookDrag';
 import { useBookGlide } from '../../hooks/useBookGlide';
 import { pickShelfDecoration } from '../../utils/shelfDecor';
+import { getPageLinks } from '../../utils/pagination';
 
 interface BookshelfProps {
   books: Book[];
@@ -420,7 +421,7 @@ export function Bookshelf({
   const isLibraryEmpty = totalBooksCount === 0;
   const isMeasured = containerWidth > 0;
   const lastTier = currentTiers[currentTiers.length - 1];
-  const decoration = isEmpty || !isMeasured
+  const decoration = !isMeasured
     ? null
     : pickShelfDecoration(
         {
@@ -433,8 +434,11 @@ export function Bookshelf({
           itemsPerRow: shelfMode === 'full-cover' ? maxCoversPerRow : spinesPerRow,
           coverGap: fullRowCoverGap,
         },
-        lastTier[0]?.key ?? currentTiers[0][0]?.key ?? ''
+        lastTier[0]?.key ?? ''
       );
+
+  // Phones only have room for one page either side of the current one.
+  const pageReach = containerWidth >= 560 ? 2 : 1;
 
   const shelves = currentTiers.map((shelfItems, tierIndex) => {
     const isLastTier = tierIndex === currentTiers.length - 1;
@@ -532,47 +536,58 @@ export function Bookshelf({
       {totalPages > 1 && (
         <nav
           aria-label="Bookshelf pagination"
-          className="flex items-center justify-end gap-1.5 mt-3 px-1"
+          className="flex items-center justify-end gap-1 sm:gap-1.5 mt-3 sm:px-1"
         >
           <button
             type="button"
             onClick={() => handlePageChange((p) => Math.max(1, p - 1))}
             disabled={safeCurrentPage === 1}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-text-primary bg-pill-bg border border-pill-border hover:bg-pill-hover-bg disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer select-none"
+            className="inline-flex items-center gap-1 px-1 min-[375px]:px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-text-primary bg-pill-bg border border-pill-border hover:bg-pill-hover-bg disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer select-none"
             aria-label="Previous page"
           >
             <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
               <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
             </svg>
-            <span>Prev</span>
+            <span className="hidden sm:inline">Prev</span>
           </button>
 
-          <div className="flex items-center gap-1">
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
-              <button
-                key={pageNum}
-                type="button"
-                onClick={() => handlePageChange(pageNum)}
-                aria-current={safeCurrentPage === pageNum ? 'page' : undefined}
-                className={`w-7 h-7 rounded-lg text-xs font-bold transition-all cursor-pointer select-none flex items-center justify-center ${
-                  safeCurrentPage === pageNum
-                    ? 'bg-plank-edge text-white shadow-xs'
-                    : 'text-text-secondary hover:text-text-primary hover:bg-[#EBDDC8]'
-                }`}
-              >
-                {pageNum}
-              </button>
-            ))}
+          <div className="flex items-center min-[375px]:gap-0.5 sm:gap-1">
+            {getPageLinks(safeCurrentPage, totalPages, pageReach).map((pageNum) =>
+              typeof pageNum === 'number' ? (
+                <button
+                  key={pageNum}
+                  type="button"
+                  onClick={() => handlePageChange(pageNum)}
+                  aria-label={`Page ${pageNum}`}
+                  aria-current={safeCurrentPage === pageNum ? 'page' : undefined}
+                  className={`min-w-6 min-[375px]:min-w-7 h-7 sm:px-1 rounded-lg text-xs font-bold transition-all cursor-pointer select-none flex items-center justify-center ${
+                    safeCurrentPage === pageNum
+                      ? 'bg-plank-edge text-white shadow-xs'
+                      : 'text-text-secondary hover:text-text-primary hover:bg-[#EBDDC8]'
+                  }`}
+                >
+                  {pageNum}
+                </button>
+              ) : (
+                <span
+                  key={pageNum}
+                  aria-hidden="true"
+                  className="w-6 min-[375px]:w-7 text-center text-xs font-bold text-text-secondary select-none"
+                >
+                  …
+                </span>
+              )
+            )}
           </div>
 
           <button
             type="button"
             onClick={() => handlePageChange((p) => Math.min(totalPages, p + 1))}
             disabled={safeCurrentPage === totalPages}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-text-primary bg-pill-bg border border-pill-border hover:bg-pill-hover-bg disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer select-none"
+            className="inline-flex items-center gap-1 px-1 min-[375px]:px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-text-primary bg-pill-bg border border-pill-border hover:bg-pill-hover-bg disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer select-none"
             aria-label="Next page"
           >
-            <span>Next</span>
+            <span className="hidden sm:inline">Next</span>
             <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
               <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
             </svg>

@@ -101,7 +101,6 @@ export default function App() {
   }, []);
 
   const isFilterActive = selectedCategories.length > 0 || selectedStatus !== 'all';
-  const canReorder = !isFilterActive && sortBy === 'custom';
 
   return (
     <MotionConfig reducedMotion="user">
@@ -139,7 +138,7 @@ export default function App() {
             totalBooksCount={books.length}
             onClearFilter={handleClearAllFilters}
             onSelectBook={handleSelectBook}
-            onReorderBooks={canReorder ? handleReorderBooks : undefined}
+            onReorderBooks={isFilterActive ? undefined : handleReorderBooks}
             activeStatus={selectedStatus}
           />
         </main>

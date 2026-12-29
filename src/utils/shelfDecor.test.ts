@@ -40,11 +40,10 @@ describe('pickShelfDecoration', () => {
     assert.equal(pickShelfDecoration({ ...covers, itemCount: 10 }, 'a'), null);
     assert.equal(pickShelfDecoration({ ...covers, itemCount: 8 }, 'a'), null);
     assert.ok(pickShelfDecoration({ ...covers, itemCount: 7 }, 'a'));
-    assert.ok(pickShelfDecoration({ ...covers, itemCount: 0 }, 'a'));
   });
 
   it('only picks decorations that fit beside the last spine', () => {
-    for (let itemCount = 0; itemCount <= 32; itemCount++) {
+    for (let itemCount = 1; itemCount <= 32; itemCount++) {
       const free = (32 - itemCount) * 36;
       for (const seed of keysOf(20)) {
         const kind = pickShelfDecoration({ ...spines, itemCount }, seed);
@@ -54,11 +53,10 @@ describe('pickShelfDecoration', () => {
     }
   });
 
-  it('never shows stacked books on a row without books', () => {
+  it('leaves a row without books undecorated', () => {
     for (const space of [covers, spines]) {
       for (const seed of keysOf(60)) {
-        const kind = pickShelfDecoration({ ...space, itemCount: 0 }, seed);
-        assert.ok(kind === 'cat' || kind === 'mug');
+        assert.equal(pickShelfDecoration({ ...space, itemCount: 0 }, seed), null);
       }
     }
   });

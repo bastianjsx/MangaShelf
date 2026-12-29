@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { sortBooks } from '../utils/filterSortUtils.ts';
 import type { Book, BookStatus, ShelfDisplayMode, SortOption } from '../types/book.ts';
 import { getAniListToken, syncEntryToAniList } from '../services/anilistAuth.ts';
 import { parseStoredBooks, serializeBooks } from '../utils/storageValidation.ts';
@@ -304,18 +305,19 @@ export function useBookshelfStorage() {
     if (sourceBookId === targetBookId) return;
 
     setBooks((prev) => {
-      const sourceIndex = prev.findIndex((b) => b.id === sourceBookId);
-      const targetIndex = prev.findIndex((b) => b.id === targetBookId);
+      // Start from the order on screen, so only the dragged book appears to move.
+      const updated = sortBooks(prev, sortBy);
+      const sourceIndex = updated.findIndex((b) => b.id === sourceBookId);
+      const targetIndex = updated.findIndex((b) => b.id === targetBookId);
       if (sourceIndex === -1 || targetIndex === -1) return prev;
 
-      const updated = [...prev];
       const [moved] = updated.splice(sourceIndex, 1);
       updated.splice(targetIndex, 0, moved);
       return updated;
     });
 
     setSortBy('custom');
-  }, []);
+  }, [sortBy]);
 
   const handleUpdateStatus = useCallback(
     async (bookId: string, status: BookStatus): Promise<boolean> => {

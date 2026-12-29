@@ -59,9 +59,11 @@ interface LastRowSpace {
   coverGap: number;
 }
 
-/** Returns a decoration that fits beside the last book, or null when there is no room. */
+/** Returns a decoration that fits beside the last book, or null for an empty row or no room. */
 export function pickShelfDecoration(space: LastRowSpace, seed: string): ShelfDecorationKind | null {
   const { shelfMode, itemCount, usableWidth, itemsPerRow, coverGap } = space;
+
+  if (itemCount === 0) return null;
 
   const emptySlots = itemsPerRow - itemCount;
   if (emptySlots < MIN_EMPTY_SLOTS) return null;
@@ -72,10 +74,7 @@ export function pickShelfDecoration(space: LastRowSpace, seed: string): ShelfDec
       : emptySlots * SPINE_SLOT_WIDTH;
 
   const fitting = (Object.keys(DECORATION_WIDTHS) as ShelfDecorationKind[]).filter(
-    (kind) =>
-      DECORATION_WIDTHS[kind] + DECORATION_CLEARANCE <= freeWidth &&
-      // On a row with no books, stacked books would look like part of the library.
-      !(kind === 'books' && itemCount === 0)
+    (kind) => DECORATION_WIDTHS[kind] + DECORATION_CLEARANCE <= freeWidth
   );
   return fitting.length > 0 ? fitting[mixHash(seed) % fitting.length] : null;
 }
