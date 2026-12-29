@@ -16,8 +16,9 @@ const GLIDE: KeyframeAnimationOptions = {
   easing: 'cubic-bezier(0.2, 0, 0, 1)',
 };
 
-function getShelfBooks(container: HTMLElement) {
-  return container.querySelectorAll<HTMLElement>('[data-item-key]');
+/** The books on the open page, leaving out a row kept only for the book being dragged. */
+export function getShelfBooks(container: HTMLElement) {
+  return container.querySelectorAll<HTMLElement>('[data-item-key]:not([data-parked] *)');
 }
 
 /** Where each book rests, ignoring any animation or drag still moving it. */

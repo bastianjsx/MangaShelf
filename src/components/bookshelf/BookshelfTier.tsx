@@ -23,6 +23,8 @@ export interface DropMarker {
 interface BookshelfTierProps {
   items: ShelfItem[];
   isLastTier: boolean;
+  /** Set while a book from this row is dragged on another page: hides it at its old place. */
+  parkedTop?: number;
   shelfMode: ShelfDisplayMode;
   maxCoversPerRow: number;
   spinesPerRow: number;
@@ -47,6 +49,7 @@ interface BookshelfTierProps {
 export const BookshelfTier = memo(function BookshelfTier({
   items,
   isLastTier,
+  parkedTop,
   shelfMode,
   maxCoversPerRow,
   spinesPerRow,
@@ -82,7 +85,13 @@ export const BookshelfTier = memo(function BookshelfTier({
       : undefined;
 
   return (
-    <div className="relative flex flex-col w-full">
+    <div
+      className={`shelf-tier flex flex-col w-full ${
+        parkedTop === undefined ? 'relative' : 'absolute left-0 invisible pointer-events-none'
+      }`}
+      style={{ top: parkedTop }}
+      data-parked={parkedTop === undefined ? undefined : true}
+    >
       <div className="w-full bookcase-backboard relative min-h-40 pt-0 pb-0 flex flex-col justify-end">
         <div className="timber-grain-vertical" />
 

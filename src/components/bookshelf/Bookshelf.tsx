@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useLayoutEffect, useCallback } from 'react';
+import { useState, useMemo, useRef, useEffect, useLayoutEffect, useCallback, type CSSProperties } from 'react';
 import {
   DndContext,
   DragOverlay,
@@ -8,12 +8,11 @@ import {
   useSensor,
   useSensors,
   closestCenter,
-  type DragCancelEvent,
   type DragEndEvent,
   type DragMoveEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable';
+import { SortableContext, rectSortingStrategy, type SortingStrategy } from '@dnd-kit/sortable';
 import { getEventCoordinates } from '@dnd-kit/utilities';
 import type { Book, ShelfDisplayMode, StatusFilter } from '../../types/book';
 import { EmptyState } from '../EmptyState';
@@ -30,9 +29,10 @@ import { BookshelfTier, type DropMarker, type ShelfItem } from './BookshelfTier'
 import { CoverFace } from '../book/BookCover';
 import { SpineFace } from '../book/BookSpine';
 import { findNearestBookId, type BookSpot } from '../book/bookDrag';
-import { useBookGlide } from '../../hooks/useBookGlide';
+import { getShelfBooks, useBookGlide } from '../../hooks/useBookGlide';
 import { pickShelfDecoration } from '../../utils/shelfDecor';
-import { getPageLinks } from '../../utils/pagination';
+import { BookshelfPagination } from './BookshelfPagination';
+import { useDragPageTurn, type Point } from '../../hooks/useDragPageTurn';
 
 interface BookshelfProps {
   books: Book[];
@@ -47,19 +47,34 @@ interface BookshelfProps {
 const MAX_ROWS_PER_PAGE = 4;
 const MIN_SHELVES = 2;
 const NO_ITEMS: ShelfItem[] = [];
+/** Only up and down: holding a book at the side turns the page instead. */
+const AUTO_SCROLL = { threshold: { x: 0, y: 0.2 } };
 
-interface SpineDrag {
-  itemKey: string;
+interface BookDrag {
+  item: ShelfItem;
   bookId: string;
+  /** Where the drag began. That row stays mounted, as removing it would end a touch drag. */
+  origin: { page: number; tierIndex: number; top: number };
   overBookId: string | null;
 }
+
+/** Off its own page, a dragged cover has a line mark its place, as spines always do. */
+const keepInPlace: SortingStrategy = () => null;
 
 function getSpineSlots(item: ShelfItem): number {
   return item.kind === 'cover' ? TURNED_COVER_SLOTS : 1;
 }
 
 /** The book that follows the pointer. A single spine stands in for its whole series. */
-function DragPreview({ item, book }: { item: ShelfItem; book: Book }) {
+function DragPreview({
+  item,
+  book,
+  showsMarker,
+}: {
+  item: ShelfItem;
+  book: Book;
+  showsMarker: boolean;
+}) {
   const volumeCount = item.kind === 'spine' ? getBookOwnedVolumes(book).length : 1;
   const Face = item.kind === 'cover' ? CoverFace : SpineFace;
   const size = item.kind === 'cover' ? { width: 100, height: 150 } : getSpineFormat(book);
@@ -67,7 +82,10 @@ function DragPreview({ item, book }: { item: ShelfItem; book: Book }) {
   return (
     <div
       aria-hidden="true"
-      className="book-drag-preview"
+      className={`book-drag-preview ${
+        // Smaller, so the line marking its place shows beside it.
+        item.kind === 'cover' && showsMarker ? 'scale-80' : ''
+      }`}
       style={{ width: size.width, height: size.height }}
     >
       <Face book={book} volumeNumber={item.volumeNumber} titleIndex={item.titleIndex} />
@@ -264,7 +282,7 @@ export function Bookshelf({
     return pageRows;
   }, [allRows, safeCurrentPage]);
 
-  const handlePageChange = useCallback((nextPage: number | ((prev: number) => number)) => {
+  const handlePageChange = useCallback((nextPage: number) => {
     hoverLayerRef.current?.show(null);
     setCurrentPage(nextPage);
   }, []);
@@ -293,71 +311,138 @@ export function Bookshelf({
     `${shelfMode}-${safeCurrentPage}-${containerWidth}`
   );
 
-  // Spine view finds the drop target itself. With a drop zone on every spine, the whole
-  // shelf would re-render each time the pointer crossed onto another book.
-  const [spineDrag, setSpineDrag] = useState<SpineDrag | null>(null);
-  const bookSpotsRef = useRef<BookSpot[]>([]);
+  const [bookDrag, setBookDrag] = useState<BookDrag | null>(null);
+  const isAwayFromOrigin = bookDrag !== null && bookDrag.origin.page !== safeCurrentPage;
 
-  const findSpineTarget = useCallback(({ activatorEvent, delta }: DragMoveEvent) => {
-    const start = getEventCoordinates(activatorEvent);
-    // `delta` includes scrolling, so it matches the spots measured as the drag began.
-    return start
-      ? findNearestBookId(bookSpotsRef.current, start.x + delta.x, start.y + delta.y)
+  // Spine view finds the drop target itself. With a drop zone on every spine, the whole
+  // shelf would re-render each time the pointer crossed onto another book. Cover view does
+  // the same once the page has turned.
+  const findsOwnTarget = shelfMode === 'full-spine' || isAwayFromOrigin;
+  const bookSpotsRef = useRef<BookSpot[]>([]);
+  const dragPointRef = useRef<Point | null>(null);
+
+  const { hint: pageTurnHint, trackPageTurn, stopPageTurn } = useDragPageTurn({
+    containerRef,
+    currentPage: safeCurrentPage,
+    totalPages,
+    onTurnPage: handlePageChange,
+  });
+
+  // Spots are kept relative to the shelf, so scrolling during a drag doesn't shift them.
+  const measureBookSpots = useCallback(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const origin = container.getBoundingClientRect();
+    bookSpotsRef.current = Array.from(getShelfBooks(container), (el) => {
+      const rect = el.getBoundingClientRect();
+      return {
+        bookId: el.dataset.bookId!,
+        rect: new DOMRect(rect.x - origin.x, rect.y - origin.y, rect.width, rect.height),
+      };
+    });
+  }, []);
+
+  const findTarget = useCallback((point: Point | null) => {
+    const origin = containerRef.current?.getBoundingClientRect();
+    return point && origin
+      ? findNearestBookId(bookSpotsRef.current, point.x - origin.x, point.y - origin.y)
       : null;
   }, []);
+
+  const updateTarget = useCallback(
+    (point: Point | null) => {
+      const overBookId = findTarget(point);
+      setBookDrag((prev) =>
+        prev && prev.overBookId !== overBookId ? { ...prev, overBookId } : prev
+      );
+    },
+    [findTarget]
+  );
 
   const handleDragStart = useCallback(
     ({ active }: DragStartEvent) => {
       hoverLayerRef.current?.show(null);
-      if (shelfMode !== 'full-spine') return;
-      bookSpotsRef.current = Array.from(
-        containerRef.current?.querySelectorAll<HTMLElement>('[data-item-key]') ?? [],
-        (el) => ({ bookId: el.dataset.bookId!, rect: el.getBoundingClientRect() })
-      );
-      setSpineDrag({
-        itemKey: String(active.id),
-        bookId: String(active.data.current?.bookId),
+      dragPointRef.current = null;
+
+      const isHeld = (item: ShelfItem) =>
+        (shelfMode === 'full-cover' ? item.book?.id : item.key) === active.id;
+      const tierIndex = currentTiers.findIndex((tier) => tier.some(isHeld));
+      const item = currentTiers[tierIndex]?.find(isHeld);
+      if (!item?.book) return;
+
+      const heldEl = containerRef.current?.querySelector(`[data-item-key="${CSS.escape(item.key)}"]`);
+      const tierEl = heldEl?.closest<HTMLElement>('.shelf-tier');
+      measureBookSpots();
+      setBookDrag({
+        item,
+        bookId: item.book.id,
+        origin: { page: safeCurrentPage, tierIndex, top: tierEl?.offsetTop ?? 0 },
         overBookId: null,
       });
     },
-    [shelfMode]
+    [shelfMode, currentTiers, safeCurrentPage, measureBookSpots]
   );
 
   const handleDragMove = useCallback(
-    (event: DragMoveEvent) => {
-      if (shelfMode !== 'full-spine') return;
-      const overBookId = findSpineTarget(event);
-      setSpineDrag((prev) =>
-        prev && prev.overBookId !== overBookId ? { ...prev, overBookId } : prev
-      );
+    ({ activatorEvent }: DragMoveEvent) => {
+      // Dragging with the keyboard has no pointer, so it stays on its page.
+      if (!getEventCoordinates(activatorEvent) || !dragPointRef.current) return;
+      if (findsOwnTarget) updateTarget(dragPointRef.current);
+      trackPageTurn(dragPointRef.current);
     },
-    [shelfMode, findSpineTarget]
+    [findsOwnTarget, updateTarget, trackPageTurn]
   );
 
-  const settleBooks = useCallback(
-    (activeId: string) => {
-      glideFromScreen(activeId, document.querySelector('.book-drag-preview'));
-      setSpineDrag(null);
-    },
-    [glideFromScreen]
-  );
+  const isDragging = bookDrag !== null;
 
-  const handleDragCancel = useCallback(
-    ({ active }: DragCancelEvent) => settleBooks(String(active.id)),
-    [settleBooks]
-  );
+  // Listens first, so the pointer's place is known by the time the drag moves.
+  useEffect(() => {
+    if (!isDragging) return;
+    const handleMove = (event: Event) => {
+      dragPointRef.current = getEventCoordinates(event);
+    };
+    window.addEventListener('mousemove', handleMove, true);
+    window.addEventListener('touchmove', handleMove, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('mousemove', handleMove, true);
+      window.removeEventListener('touchmove', handleMove, true);
+    };
+  }, [isDragging]);
+
+  // A page turned mid-drag: aim at its books, even if the pointer stays still.
+  useLayoutEffect(() => {
+    if (!isDragging) return;
+    measureBookSpots();
+    if (!dragPointRef.current) return;
+    if (findsOwnTarget) updateTarget(dragPointRef.current);
+    trackPageTurn(dragPointRef.current);
+  }, [isDragging, findsOwnTarget, safeCurrentPage, measureBookSpots, updateTarget, trackPageTurn]);
+
+  const settleBooks = useCallback(() => {
+    stopPageTurn();
+    glideFromScreen(bookDrag?.item.key, document.querySelector('.book-drag-preview'));
+    setBookDrag(null);
+  }, [bookDrag, glideFromScreen, stopPageTurn]);
+
+  const handleDragCancel = useCallback(() => {
+    settleBooks();
+    if (bookDrag) setCurrentPage(bookDrag.origin.page);
+  }, [bookDrag, settleBooks]);
 
   const handleDragEnd = useCallback(
-    (event: DragEndEvent) => {
-      settleBooks(String(event.active.id));
-      const sourceId = event.active.data.current?.bookId;
-      const targetId =
-        shelfMode === 'full-spine' ? findSpineTarget(event) : event.over?.data.current?.bookId;
-      if (sourceId && targetId && sourceId !== targetId) {
-        onReorderBooks?.(String(sourceId), String(targetId));
+    ({ over }: DragEndEvent) => {
+      settleBooks();
+      if (!bookDrag) return;
+      const targetId = findsOwnTarget
+        ? findTarget(dragPointRef.current)
+        : over?.data.current?.bookId;
+      if (targetId && targetId !== bookDrag.bookId) {
+        onReorderBooks?.(bookDrag.bookId, String(targetId));
+        // Taking a book off an earlier page moves the rest up, sometimes across a page.
+        if (isAwayFromOrigin) setBookIdToFollow(bookDrag.bookId);
       }
     },
-    [shelfMode, findSpineTarget, settleBooks, onReorderBooks]
+    [bookDrag, findsOwnTarget, isAwayFromOrigin, findTarget, settleBooks, onReorderBooks]
   );
 
   const handleHoverBook = useCallback(
@@ -400,13 +485,11 @@ export function Bookshelf({
     [onSelectBook]
   );
 
-  const draggedItem = spineDrag
-    ? currentTiers.flat().find((item) => item.key === spineDrag.itemKey)
-    : undefined;
-
   const dropMarker = useMemo((): DropMarker | null => {
-    if (!spineDrag?.overBookId || spineDrag.overBookId === spineDrag.bookId) return null;
-    const { bookId, overBookId } = spineDrag;
+    if (!findsOwnTarget || !bookDrag?.overBookId || bookDrag.overBookId === bookDrag.bookId) {
+      return null;
+    }
+    const { bookId, overBookId } = bookDrag;
     const targetItems = currentTiers.flat().filter((item) => item.book?.id === overBookId);
     // Moving a title later puts it after the target, and moving it earlier puts it before.
     const isMovingLater =
@@ -415,7 +498,7 @@ export function Bookshelf({
     return markedItem
       ? { itemKey: markedItem.key, edge: isMovingLater ? 'after' : 'before' }
       : null;
-  }, [spineDrag, currentTiers, books]);
+  }, [findsOwnTarget, bookDrag, currentTiers, books]);
 
   const isEmpty = allRows.every((row) => row.length === 0);
   const isLibraryEmpty = totalBooksCount === 0;
@@ -440,15 +523,22 @@ export function Bookshelf({
   // Phones only have room for one page either side of the current one.
   const pageReach = containerWidth >= 560 ? 2 : 1;
 
-  const shelves = currentTiers.map((shelfItems, tierIndex) => {
-    const isLastTier = tierIndex === currentTiers.length - 1;
+  const renderTier = (
+    shelfItems: ShelfItem[],
+    page: number,
+    tierIndex: number,
+    parkedTop?: number
+  ) => {
+    const isParked = parkedTop !== undefined;
+    const isLastTier = !isParked && tierIndex === currentTiers.length - 1;
     const hasItem = (matches: (item: ShelfItem) => boolean) => shelfItems.some(matches);
 
     return (
       <BookshelfTier
-        key={`tier-${safeCurrentPage}-${tierIndex}`}
+        key={`tier-${page}-${tierIndex}`}
         items={isMeasured ? shelfItems : NO_ITEMS}
         isLastTier={isLastTier}
+        parkedTop={parkedTop}
         shelfMode={shelfMode}
         maxCoversPerRow={maxCoversPerRow}
         spinesPerRow={spinesPerRow}
@@ -459,8 +549,8 @@ export function Bookshelf({
         onTurnBook={handleTurnBook}
         canDrag={onReorderBooks !== undefined}
         draggedBookId={
-          spineDrag && hasItem((item) => item.book?.id === spineDrag.bookId)
-            ? spineDrag.bookId
+          bookDrag && hasItem((item) => item.book?.id === bookDrag.bookId)
+            ? bookDrag.bookId
             : undefined
         }
         dropMarker={
@@ -468,7 +558,7 @@ export function Bookshelf({
         }
         decoration={isLastTier ? decoration : null}
       >
-        {isEmpty && tierIndex === 0 && (
+        {isEmpty && !isParked && tierIndex === 0 && (
           <EmptyState
             onClearFilter={isLibraryEmpty ? undefined : onClearFilter}
             activeStatus={activeStatus}
@@ -477,10 +567,21 @@ export function Bookshelf({
         )}
       </BookshelfTier>
     );
-  });
+  };
+
+  const shelves = currentTiers.map((items, index) => renderTier(items, safeCurrentPage, index));
+  if (bookDrag && isAwayFromOrigin) {
+    const { page, tierIndex, top } = bookDrag.origin;
+    const originRow = allRows[(page - 1) * MAX_ROWS_PER_PAGE + tierIndex];
+    if (originRow) shelves.push(renderTier(originRow, page, tierIndex, top));
+  }
 
   return (
-    <div ref={containerRef} className="relative z-0 flex flex-col w-full select-none">
+    <div
+      ref={containerRef}
+      className="relative z-0 flex flex-col w-full select-none"
+      style={{ '--page-hold': `${pageTurnHint?.holdMs ?? 0}ms` } as CSSProperties}
+    >
       <div className="relative w-full recessed-bookcase-frame overflow-hidden rounded-[3px]">
         <div className="relative h-3.5 md:h-4 w-full wood-grain-horizontal shelf-top-board z-30">
           <div className="timber-grain-horizontal" />
@@ -499,20 +600,28 @@ export function Bookshelf({
               onDragMove={handleDragMove}
               onDragCancel={handleDragCancel}
               onDragEnd={handleDragEnd}
+              autoScroll={AUTO_SCROLL}
             >
               {shelfMode === 'full-cover' ? (
-                <SortableContext items={sortableIds} strategy={rectSortingStrategy}>
+                <SortableContext
+                  items={sortableIds}
+                  strategy={isAwayFromOrigin ? keepInPlace : rectSortingStrategy}
+                >
                   {shelves}
                 </SortableContext>
               ) : (
                 shelves
               )}
 
-              {shelfMode === 'full-spine' && (
-                <DragOverlay dropAnimation={null}>
-                  {draggedItem?.book && <DragPreview item={draggedItem} book={draggedItem.book} />}
-                </DragOverlay>
-              )}
+              <DragOverlay dropAnimation={null}>
+                {bookDrag?.item.book && (
+                  <DragPreview
+                    item={bookDrag.item}
+                    book={bookDrag.item.book}
+                    showsMarker={findsOwnTarget}
+                  />
+                )}
+              </DragOverlay>
             </DndContext>
           </div>
 
@@ -524,75 +633,35 @@ export function Bookshelf({
         <div className="shelf-plank-baseboard w-full z-10">
           <div className="timber-grain-horizontal" />
         </div>
+
+        {pageTurnHint?.side && (
+          <div
+            aria-hidden="true"
+            className={`page-turn-hint page-turning ${
+              pageTurnHint.side === 'left' ? 'left-14' : 'right-14'
+            }`}
+            style={{ top: pageTurnHint.top }}
+          >
+            Page {pageTurnHint.page}
+          </div>
+        )}
       </div>
 
       <BookHoverLayer
         ref={hoverLayerRef}
         books={books}
         shelfMode={shelfMode}
-        isHidden={spineDrag !== null}
+        isHidden={isDragging}
       />
 
       {totalPages > 1 && (
-        <nav
-          aria-label="Bookshelf pagination"
-          className="flex items-center justify-end gap-1 sm:gap-1.5 mt-3 sm:px-1"
-        >
-          <button
-            type="button"
-            onClick={() => handlePageChange((p) => Math.max(1, p - 1))}
-            disabled={safeCurrentPage === 1}
-            className="inline-flex items-center gap-1 px-1 min-[375px]:px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-text-primary bg-pill-bg border border-pill-border hover:bg-pill-hover-bg disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer select-none"
-            aria-label="Previous page"
-          >
-            <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
-              <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
-            </svg>
-            <span className="hidden sm:inline">Prev</span>
-          </button>
-
-          <div className="flex items-center min-[375px]:gap-0.5 sm:gap-1">
-            {getPageLinks(safeCurrentPage, totalPages, pageReach).map((pageNum) =>
-              typeof pageNum === 'number' ? (
-                <button
-                  key={pageNum}
-                  type="button"
-                  onClick={() => handlePageChange(pageNum)}
-                  aria-label={`Page ${pageNum}`}
-                  aria-current={safeCurrentPage === pageNum ? 'page' : undefined}
-                  className={`min-w-6 min-[375px]:min-w-7 h-7 sm:px-1 rounded-lg text-xs font-bold transition-all cursor-pointer select-none flex items-center justify-center ${
-                    safeCurrentPage === pageNum
-                      ? 'bg-plank-edge text-white shadow-xs'
-                      : 'text-text-secondary hover:text-text-primary hover:bg-[#EBDDC8]'
-                  }`}
-                >
-                  {pageNum}
-                </button>
-              ) : (
-                <span
-                  key={pageNum}
-                  aria-hidden="true"
-                  className="w-6 min-[375px]:w-7 text-center text-xs font-bold text-text-secondary select-none"
-                >
-                  …
-                </span>
-              )
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => handlePageChange((p) => Math.min(totalPages, p + 1))}
-            disabled={safeCurrentPage === totalPages}
-            className="inline-flex items-center gap-1 px-1 min-[375px]:px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold text-text-primary bg-pill-bg border border-pill-border hover:bg-pill-hover-bg disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer select-none"
-            aria-label="Next page"
-          >
-            <span className="hidden sm:inline">Next</span>
-            <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
-              <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
-            </svg>
-          </button>
-        </nav>
+        <BookshelfPagination
+          currentPage={safeCurrentPage}
+          totalPages={totalPages}
+          reach={pageReach}
+          turningToPage={pageTurnHint?.page}
+          onSelectPage={handlePageChange}
+        />
       )}
     </div>
   );
