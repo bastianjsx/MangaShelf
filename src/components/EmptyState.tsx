@@ -2,11 +2,12 @@ import type { StatusFilter } from '../types/book';
 
 interface EmptyStateProps {
   onClearFilter?: () => void;
+  onLoadDemo?: () => void;
   activeStatus?: StatusFilter;
   isLibraryEmpty?: boolean;
 }
 
-export function EmptyState({ onClearFilter, activeStatus, isLibraryEmpty = false }: EmptyStateProps) {
+export function EmptyState({ onClearFilter, onLoadDemo, activeStatus, isLibraryEmpty = false }: EmptyStateProps) {
   let title = 'No matching books found';
   let message = 'There are currently no books in your list matching the selected filters.';
 
@@ -46,6 +47,15 @@ export function EmptyState({ onClearFilter, activeStatus, isLibraryEmpty = false
           className="mt-4 h-8 px-4 bg-pill-bg border border-pill-border rounded-full text-[12px] font-semibold text-text-primary hover:bg-pill-hover-bg focus-visible:outline-2 focus-visible:outline-plank-edge focus-visible:outline-offset-2 transition-all cursor-pointer shadow-2xs"
         >
           Clear Filters
+        </button>
+      )}
+      {isLibraryEmpty && onLoadDemo && (
+        <button
+          type="button"
+          onClick={onLoadDemo}
+          className="mt-4 h-8 px-4 bg-pill-bg border border-pill-border rounded-full text-[12px] font-semibold text-text-primary hover:bg-pill-hover-bg focus-visible:outline-2 focus-visible:outline-plank-edge focus-visible:outline-offset-2 transition-all cursor-pointer shadow-2xs"
+        >
+          Load sample library
         </button>
       )}
     </div>

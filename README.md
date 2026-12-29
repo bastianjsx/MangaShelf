@@ -28,6 +28,7 @@ The project focuses on combining practical collection-management features with a
 | **Collection Filtering** | Filter manga by genre and reading status, with real-time category and status count badges. |
 | **Sorting** | Sort by recently updated, title (A-Z / Z-A), spine color, or custom drag-and-drop order. |
 | **AniList Integration** | Authenticate with AniList, import your manga list, and synchronize supported status and progress updates with debounced queueing. |
+| **Sample Library** | First-time visitors start with sample manga, so every feature can be tried right away. Samples are removed in one click or when an AniList library is synced, and are never sent to AniList. |
 | **Local Persistence & Multi-Tab** | Persist your collection and preferences in `localStorage` with automated schema migrations and cross-tab synchronization. |
 
 ## Tech Stack

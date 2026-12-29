@@ -3,6 +3,7 @@ import { sortBooks } from '../utils/filterSortUtils.ts';
 import type { Book, BookStatus, ShelfDisplayMode, SortOption } from '../types/book.ts';
 import { getAniListToken, syncEntryToAniList } from '../services/anilistAuth.ts';
 import { parseStoredBooks, serializeBooks } from '../utils/storageValidation.ts';
+import { addDemoBooks, createDemoBooks, removeDemoBooks } from '../data/demoLibrary.ts';
 import { SyncQueue, type SyncPayload } from '../utils/syncQueue.ts';
 
 const STORAGE_KEY = 'bookshelf_reading_tracker_books';
@@ -45,6 +46,10 @@ function getInitialBooks(): Book[] {
     const parsed = parseStoredBooks(saved);
     if (parsed !== null) {
       return parsed;
+    }
+    // First visit: start with sample titles, unless an AniList library is about to load
+    if (saved === null && !getAniListToken()) {
+      return createDemoBooks();
     }
   } catch (err) {
     console.error('Failed to load books from localStorage:', err);
@@ -248,7 +253,8 @@ export function useBookshelfStorage() {
 
   const syncRemoteBooks = useCallback((remoteBooks: Book[]) => {
     setBooks((prev) => {
-      const existingMap = new Map(prev.map((b) => [b.id, b]));
+      // A real library replaces the samples
+      const existingMap = new Map(removeDemoBooks(prev).map((b) => [b.id, b]));
       const newEntries: Book[] = [];
 
       for (const remoteBook of remoteBooks) {
@@ -300,6 +306,9 @@ export function useBookshelfStorage() {
     syncQueue.cancel(bookId);
     setBooks((prev) => prev.filter((b) => b.id !== bookId));
   }, [syncQueue]);
+
+  const handleLoadDemo = useCallback(() => setBooks(addDemoBooks), []);
+  const handleClearDemo = useCallback(() => setBooks(removeDemoBooks), []);
 
   const handleReorderBooks = useCallback((sourceBookId: string, targetBookId: string) => {
     if (sourceBookId === targetBookId) return;
@@ -399,6 +408,8 @@ export function useBookshelfStorage() {
     syncRemoteBooks,
     handleAddBook,
     handleDeleteBook,
+    handleLoadDemo,
+    handleClearDemo,
     handleReorderBooks,
     handleUpdateStatus,
     handleUpdateProgress,

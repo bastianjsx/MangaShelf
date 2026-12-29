@@ -39,6 +39,7 @@ interface BookshelfProps {
   shelfMode?: ShelfDisplayMode;
   totalBooksCount: number;
   onClearFilter: () => void;
+  onLoadDemo?: () => void;
   onSelectBook?: (book: Book) => void;
   onReorderBooks?: (sourceBookId: string, targetBookId: string) => void;
   activeStatus?: StatusFilter;
@@ -99,6 +100,7 @@ export function Bookshelf({
   shelfMode = 'full-cover',
   totalBooksCount,
   onClearFilter,
+  onLoadDemo,
   onSelectBook,
   onReorderBooks,
   activeStatus,
@@ -561,6 +563,7 @@ export function Bookshelf({
         {isEmpty && !isParked && tierIndex === 0 && (
           <EmptyState
             onClearFilter={isLibraryEmpty ? undefined : onClearFilter}
+            onLoadDemo={onLoadDemo}
             activeStatus={activeStatus}
             isLibraryEmpty={isLibraryEmpty}
           />

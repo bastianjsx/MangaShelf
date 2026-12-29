@@ -1,6 +1,8 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { MotionConfig } from 'motion/react';
 import type { Book } from './types/book';
+import { getCatalogueId, isDemoBook } from './data/demoLibrary';
+import { DemoBanner } from './components/DemoBanner';
 import { Header } from './components/layout/Header';
 import { Bookshelf } from './components/bookshelf/Bookshelf';
 import { WindowShadow } from './components/bookshelf/ShelfDecorations';
@@ -22,6 +24,8 @@ export default function App() {
     syncRemoteBooks,
     handleAddBook,
     handleDeleteBook: deleteBookFromStorage,
+    handleLoadDemo,
+    handleClearDemo,
     handleReorderBooks,
     handleUpdateStatus,
     handleUpdateProgress,
@@ -86,7 +90,13 @@ export default function App() {
     };
   }, []);
 
-  const existingBookIds = useMemo(() => new Set(books.map((b) => b.id)), [books]);
+  const existingBookIds = useMemo(() => new Set(books.map(getCatalogueId)), [books]);
+  const hasDemoBooks = useMemo(() => books.some(isDemoBook), [books]);
+
+  const handleRemoveSamples = useCallback(() => {
+    handleClearDemo();
+    handleClearAllFilters();
+  }, [handleClearDemo, handleClearAllFilters]);
 
   const handleDeleteBook = useCallback(
     (bookId: string) => {
@@ -110,6 +120,7 @@ export default function App() {
           id="main-content"
         >
           <WindowShadow />
+          {hasDemoBooks && <DemoBanner onClear={handleRemoveSamples} />}
           <Header
             categories={categories}
             selectedCategories={selectedCategories}
@@ -137,6 +148,7 @@ export default function App() {
             shelfMode={shelfMode}
             totalBooksCount={books.length}
             onClearFilter={handleClearAllFilters}
+            onLoadDemo={user ? undefined : handleLoadDemo}
             onSelectBook={handleSelectBook}
             onReorderBooks={isFilterActive ? undefined : handleReorderBooks}
             activeStatus={selectedStatus}
