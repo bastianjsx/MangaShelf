@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useImperativeHandle, useState, type Ref } from 'react';
 import {
   useFloating,
   autoUpdate,
@@ -34,7 +34,7 @@ function formatHoverVolumeLabel(book: Book): string {
   return `Vol. ${min} – ${max} (${nums.length} vols)`;
 }
 
-export function BookHoverCard({ hovered }: { hovered: HoveredBookState }) {
+function BookHoverCard({ hovered }: { hovered: HoveredBookState }) {
   const {
     refs: { setFloating: setFloatingRef },
     floatingStyles,
@@ -126,4 +126,31 @@ export function BookHoverCard({ hovered }: { hovered: HoveredBookState }) {
       </div>
     </FloatingPortal>
   );
+}
+
+export interface BookHoverLayerHandle {
+  show: (hovered: HoveredBookState | null) => void;
+}
+
+interface BookHoverLayerProps {
+  ref: Ref<BookHoverLayerHandle>;
+  books: Book[];
+  shelfMode: ShelfDisplayMode;
+  isHidden: boolean;
+}
+
+/** Keeps track of the hovered book here, so moving between books doesn't re-render the shelf. */
+export function BookHoverLayer({ ref, books, shelfMode, isHidden }: BookHoverLayerProps) {
+  const [hovered, setHovered] = useState<HoveredBookState | null>(null);
+  useImperativeHandle(ref, () => ({ show: setHovered }), []);
+
+  if (
+    isHidden ||
+    !hovered ||
+    hovered.shelfMode !== shelfMode ||
+    !books.some((b) => b.id === hovered.book.id)
+  ) {
+    return null;
+  }
+  return <BookHoverCard key={hovered.book.id} hovered={hovered} />;
 }

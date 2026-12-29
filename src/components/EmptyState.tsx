@@ -3,13 +3,17 @@ import type { StatusFilter } from '../types/book';
 interface EmptyStateProps {
   onClearFilter?: () => void;
   activeStatus?: StatusFilter;
+  isLibraryEmpty?: boolean;
 }
 
-export function EmptyState({ onClearFilter, activeStatus }: EmptyStateProps) {
+export function EmptyState({ onClearFilter, activeStatus, isLibraryEmpty = false }: EmptyStateProps) {
   let title = 'No matching books found';
   let message = 'There are currently no books in your list matching the selected filters.';
 
-  if (activeStatus === 'finished') {
+  if (isLibraryEmpty) {
+    title = 'Your shelf is empty';
+    message = 'Search for a manga above to add your first book.';
+  } else if (activeStatus === 'finished') {
     title = 'Nothing finished yet';
     message = 'Mark a title as finished to see it here on your shelf.';
   } else if (activeStatus === 'on-hold') {
@@ -27,19 +31,19 @@ export function EmptyState({ onClearFilter, activeStatus }: EmptyStateProps) {
     <div
       role="status"
       aria-live="polite"
-      className="flex-1 py-14 px-6 text-center flex flex-col items-center justify-center"
+      className="shelf-note my-5 mx-4 px-6 py-5 text-center flex flex-col items-center justify-center"
     >
-      <p className="font-sans text-[20px] md:text-[22px] font-semibold text-text-primary mb-2">
+      <p className="font-sans text-[18px] md:text-[20px] font-semibold text-text-primary mb-1.5">
         {title}
       </p>
-      <p className="text-[13.5px] text-text-secondary mb-5 max-w-md">
+      <p className="text-[13.5px] text-text-secondary max-w-md">
         {message}
       </p>
       {onClearFilter && (
         <button
           type="button"
           onClick={onClearFilter}
-          className="h-8 px-4 bg-pill-bg border border-pill-border rounded-full text-[12px] font-semibold text-text-primary hover:bg-pill-hover-bg focus-visible:outline-2 focus-visible:outline-plank-edge focus-visible:outline-offset-2 transition-all cursor-pointer shadow-2xs"
+          className="mt-4 h-8 px-4 bg-pill-bg border border-pill-border rounded-full text-[12px] font-semibold text-text-primary hover:bg-pill-hover-bg focus-visible:outline-2 focus-visible:outline-plank-edge focus-visible:outline-offset-2 transition-all cursor-pointer shadow-2xs"
         >
           Clear Filters
         </button>

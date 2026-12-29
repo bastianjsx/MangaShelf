@@ -4,10 +4,9 @@
 @theme {
   --color-page-bg-start: #F5EFE6;
   --color-page-bg-end: #FAF8F5;
-  --color-shell-bg: #F9F1EA;
+  --color-shell-bg: #F8EFDF;
   --color-shell-border: #E8DCCB;
   --color-guide-line: #E8DAC6;
-  --color-bookshelf-bg: #F5EAD9;
 
   --color-text-primary: #2C221E;
   --color-text-secondary: #564538;
@@ -56,9 +55,8 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='360'%3E%3Cfilter id='v'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.038 0.003' numOctaves='4' seed='11'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23v)'/%3E%3C/svg%3E");
-  opacity: 0.14;
-  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='420'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.05 0.004' numOctaves='4' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .24 0 0 0 0 .11 0 0 0 0 .03 2.6 0 0 0 -.95'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  opacity: 0.2;
   z-index: 1;
 }
 
@@ -66,36 +64,25 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='240'%3E%3Cfilter id='h'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.003 0.038' numOctaves='4' seed='11'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23h)'/%3E%3C/svg%3E");
-  opacity: 0.13;
-  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='160'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004 0.11' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .24 0 0 0 0 .11 0 0 0 0 .03 2.6 0 0 0 -.95'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  opacity: 0.38;
   z-index: 1;
 }
 
-.shelf-scalloped-spotlights {
-  background-image:
-    radial-gradient(ellipse 20% 65% at 15% 0%, rgba(255, 230, 168, 0.12) 0%, transparent 75%),
-    radial-gradient(ellipse 20% 65% at 38% 0%, rgba(255, 230, 168, 0.12) 0%, transparent 75%),
-    radial-gradient(ellipse 20% 65% at 62% 0%, rgba(255, 230, 168, 0.12) 0%, transparent 75%),
-    radial-gradient(ellipse 20% 65% at 85% 0%, rgba(255, 230, 168, 0.12) 0%, transparent 75%);
-}
-
+/* The wall is darkest right under each board, where the board blocks the light. */
 .bookcase-backboard {
   position: relative;
-  background-color: #945f2e;
+  background-color: #7d5130;
   background-image:
-    linear-gradient(180deg, rgba(30, 12, 3, 0.24) 0%, rgba(45, 18, 5, 0.10) 16%, rgba(255, 225, 180, 0.03) 35%, transparent 60%),
+    linear-gradient(180deg, rgba(28, 12, 3, 0.62) 0%, rgba(28, 12, 3, 0.34) 16%, rgba(28, 12, 3, 0.12) 42%, transparent 70%),
     repeating-linear-gradient(90deg,
       transparent 0,
       transparent 108px,
-      rgba(40, 16, 4, 0.08) 108px,
-      rgba(40, 16, 4, 0.08) 109.5px,
-      rgba(255, 230, 185, 0.04) 109.5px,
-      rgba(255, 230, 185, 0.04) 111px,
-      transparent 111px,
-      transparent 222px
-    ),
-    linear-gradient(180deg, #875122 0%, #9a622c 16%, #a36930 55%, #8f5824 100%);
+      rgba(40, 16, 4, 0.16) 108px,
+      rgba(40, 16, 4, 0.16) 109.5px,
+      rgba(255, 230, 185, 0.05) 109.5px,
+      rgba(255, 230, 185, 0.05) 111px
+    );
 }
 
 .shelf-plank-3d {
@@ -105,30 +92,29 @@
 }
 
 .shelf-plank-top-trapezoid {
-  height: 6px;
+  height: 11px;
   clip-path: polygon(0.4% 0%, 99.6% 0%, 100% 100%, 0% 100%);
-  background: linear-gradient(180deg, #caa068 0%, #deb079 45%, #e8c28e 100%);
+  background: linear-gradient(180deg, #a87748 0%, #c99a66 60%, #d8ae7c 100%);
   position: relative;
-  box-shadow: inset 0 1px 1px rgba(45, 20, 5, 0.08);
 }
 
-.shelf-plank-front-face {
-  height: 7px;
-  background: linear-gradient(180deg, #c28c52 0%, #a77037 65%, #885223 100%);
-  border-top: 1px solid rgba(255, 240, 215, 0.55);
-  box-shadow: 0 3px 8px rgba(45, 20, 5, 0.20);
+.shelf-plank-front-face,
+.shelf-plank-baseboard {
+  height: 15px;
+  background: linear-gradient(180deg, #cb9860 0%, #b47f49 60%, #96632f 100%);
+  border-top: 2px solid #f2d9ae;
+  box-shadow: 0 5px 10px rgba(35, 16, 4, 0.35);
   position: relative;
   z-index: 10;
 }
 
 .shelf-plank-baseboard {
-  height: 10px;
-  background: linear-gradient(180deg, #b88248 0%, #9c6530 65%, #7a461b 100%);
-  border-top: 1px solid rgba(255, 240, 215, 0.55);
-  border-bottom: 1.5px solid #4a280d;
-  box-shadow: 0 3px 8px rgba(35, 16, 4, 0.20);
-  position: relative;
-  z-index: 10;
+  height: 20px;
+  border-bottom: 1.5px solid #5c3413;
+}
+
+.shelf-top-board {
+  border-bottom: 2px solid #f2d9ae;
 }
 
 .wood-grain-horizontal {
@@ -143,12 +129,145 @@
   position: relative;
 }
 
-.book-cover-hover-physics {
-  transition: transform 220ms ease-out, box-shadow 220ms ease-out;
+.book-face {
+  box-shadow: 0 2px 5px rgba(25, 12, 3, 0.3), 1px 0 2px rgba(25, 12, 3, 0.16);
 }
-.book-cover-hover-physics:hover {
-  transform: translateY(-5px) scale(1.02);
-  box-shadow: 0 10px 20px rgba(25, 12, 3, 0.32), 0 3px 8px rgba(25, 12, 3, 0.20);
+
+.book-contact-shadow {
+  position: absolute;
+  inset: auto 1px -3px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(38, 16, 4, 0.6);
+  filter: blur(2px);
+  pointer-events: none;
+}
+
+/* Only opacity and movement are animated, which the browser can do without repainting. */
+.shelf-book {
+  transition: opacity 150ms ease-out;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .book-lift {
+    transition: translate 160ms ease-out;
+  }
+  .book-lift::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 3px;
+    box-shadow: 0 10px 20px rgba(25, 12, 3, 0.22), 0 3px 8px rgba(25, 12, 3, 0.12);
+    opacity: 0;
+    transition: opacity 160ms ease-out;
+  }
+  .book-contact-shadow {
+    transition: opacity 160ms ease-out;
+  }
+  .book-liftable:hover .book-lift {
+    translate: 0 -6px;
+  }
+  .book-liftable:hover .book-lift::before {
+    opacity: 1;
+  }
+  .book-liftable:hover .book-contact-shadow {
+    opacity: 0.45;
+  }
+}
+
+/* Where a dragged title will land in spine view */
+.book-drop-before::before,
+.book-drop-after::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  bottom: 0;
+  width: 4px;
+  z-index: 40;
+  border-radius: 2px;
+  background: #f0c45f;
+  box-shadow: 0 0 0 1px rgba(74, 40, 13, 0.6), 0 0 8px rgba(240, 196, 95, 0.7);
+  pointer-events: none;
+}
+.book-drop-before::before {
+  left: -2px;
+}
+.book-drop-after::before {
+  right: -2px;
+}
+.book-drop-before,
+.book-drop-after {
+  z-index: 30;
+}
+
+.book-drag-preview {
+  position: relative;
+  cursor: grabbing;
+  will-change: transform;
+  filter: drop-shadow(0 10px 12px rgba(25, 12, 3, 0.4));
+}
+.book-drag-count {
+  position: absolute;
+  z-index: 50;
+  top: -10px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #7a461b;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* A title's spines turning into its cover */
+.book-turned .book-lift {
+  transform-origin: 0% 50%;
+  animation: book-turn 280ms ease-out;
+}
+@keyframes book-turn {
+  from {
+    transform: perspective(700px) rotateY(75deg);
+  }
+}
+
+.shelf-note {
+  background: #fbf3e2;
+  border: 1px solid #e2cfa9;
+  border-radius: 4px;
+  box-shadow: 0 6px 16px rgba(25, 12, 3, 0.35);
+}
+
+.window-shadow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.window-shadow > div {
+  position: absolute;
+  top: -30px;
+  left: 24%;
+  width: 380px;
+  height: 330px;
+  transform: skewX(-24deg);
+  filter: blur(10px);
+  /* Cross bars over a patch of daylight */
+  background:
+    linear-gradient(90deg, transparent 48%, rgba(120, 88, 52, 0.1) 48% 52%, transparent 52%),
+    linear-gradient(180deg, transparent 48%, rgba(120, 88, 52, 0.1) 48% 52%, transparent 52%),
+    rgba(255, 253, 244, 0.5);
+  box-shadow: 0 0 0 12px rgba(120, 88, 52, 0.07);
+}
+
+/* Phones, including landscape, show no decorations. */
+@media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
+  .desktop-decor {
+    display: none;
+  }
 }
 
 .manga-spine-overlay {
@@ -217,6 +336,62 @@
   text-orientation: mixed;
   font-family: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'YuGothic', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-feature-settings: 'palt' 1;
+}
+
+/*
+ * Fits exactly three rows on the first screen by sharing the spare height across the
+ * header. 737px is the page top through the third board, with the default header.
+ * Shorter windows can't fit three rows; taller ones fit the whole four-row shelf.
+ */
+@media (min-width: 768px) and (min-height: 738px) and (max-height: 931px) {
+  .bookshelf-header {
+    --spare: calc((100dvh - 737px) / 3);
+    padding-top: var(--spare);
+    padding-bottom: calc(24px + var(--spare));
+  }
+  /* Three rows of spines are 12px shorter than three rows of covers. */
+  .bookshelf-header[data-shelf-mode='full-spine'] {
+    padding-bottom: calc(36px + var(--spare));
+  }
+  .bookshelf-header-title {
+    padding-bottom: calc(12px + var(--spare));
+  }
+}
+
+/* Plain rectangular scrollbars: slim in small lists, wider for the page */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  min-height: 32px;
+  background: #b98a58;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #a06f3d;
+}
+::-webkit-scrollbar-thumb:active {
+  background: #85572b;
+}
+
+/* Chrome reads the page's scrollbar style from body first */
+:is(html, body)::-webkit-scrollbar {
+  width: 12px;
+}
+:is(html, body)::-webkit-scrollbar-track {
+  background: #efe3cf;
+}
+:is(html, body)::-webkit-scrollbar-thumb {
+  min-height: 56px;
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-color: #b98a58 #efe3cf;
+  }
 }
 
 .no-scrollbar {

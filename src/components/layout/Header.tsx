@@ -184,8 +184,11 @@ export function Header({
     selectedCategories.length > 0 || activeStatus !== 'all';
 
   return (
-    <header className="text-left px-0 pb-5 md:pb-6 relative z-50">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3">
+    <header
+      data-shelf-mode={shelfMode}
+      className="bookshelf-header text-left px-0 pb-5 md:pb-6 relative z-50"
+    >
+      <div className="bookshelf-header-title flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3">
         <div>
           <h1 className="font-sans text-[26px] md:text-[30px] font-semibold text-text-primary leading-tight tracking-[-0.3px]">
             My Bookshelf

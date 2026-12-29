@@ -3,6 +3,7 @@ import { MotionConfig } from 'motion/react';
 import type { Book } from './types/book';
 import { Header } from './components/layout/Header';
 import { Bookshelf } from './components/bookshelf/Bookshelf';
+import { WindowShadow } from './components/bookshelf/ShelfDecorations';
 import { BookDetailModal } from './components/book/BookDetailModal';
 import { AniListLoginModal } from './components/auth/AniListLoginModal';
 import { useAniListAuth } from './hooks/useAniListAuth';
@@ -109,6 +110,7 @@ export default function App() {
           className="w-full max-w-7xl flex-1 flex flex-col bg-shell-bg border border-shell-border rounded-2xl px-3.5 py-6 md:px-6 md:pt-8 md:pb-11 relative shadow-[0_16px_40px_rgba(139,90,43,0.08),0_2px_8px_rgba(0,0,0,0.03)] box-border"
           id="main-content"
         >
+          <WindowShadow />
           <Header
             categories={categories}
             selectedCategories={selectedCategories}

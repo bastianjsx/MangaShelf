@@ -1,28 +1,37 @@
-import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { useState, useMemo, useRef, useLayoutEffect, useCallback } from 'react';
 import {
   DndContext,
-  PointerSensor,
+  DragOverlay,
+  MouseSensor,
   TouchSensor,
   KeyboardSensor,
   useSensor,
   useSensors,
   closestCenter,
+  type DragCancelEvent,
   type DragEndEvent,
+  type DragMoveEvent,
+  type DragStartEvent,
 } from '@dnd-kit/core';
-import {
-  SortableContext,
-  rectSortingStrategy,
-} from '@dnd-kit/sortable';
+import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable';
+import { getEventCoordinates } from '@dnd-kit/utilities';
 import type { Book, ShelfDisplayMode, StatusFilter } from '../../types/book';
 import { EmptyState } from '../EmptyState';
 import {
   getBookOwnedVolumes,
   getBookReadVolumes,
+  getSpineFormat,
   getVolumeStatus,
   SPINE_SLOT_WIDTH,
+  TURNED_COVER_SLOTS,
 } from '../../utils/spineUtils';
-import { BookHoverCard, type HoveredBookState } from './BookHoverCard';
-import { BookshelfTier, type ShelfItem } from './BookshelfTier';
+import { BookHoverLayer, type BookHoverLayerHandle } from './BookHoverCard';
+import { BookshelfTier, type DropMarker, type ShelfItem } from './BookshelfTier';
+import { CoverFace } from '../book/BookCover';
+import { SpineFace } from '../book/BookSpine';
+import { findNearestBookId, type BookSpot } from '../book/bookDrag';
+import { useBookGlide } from '../../hooks/useBookGlide';
+import { pickShelfDecoration } from '../../utils/shelfDecor';
 
 interface BookshelfProps {
   books: Book[];
@@ -36,6 +45,35 @@ interface BookshelfProps {
 
 const MAX_ROWS_PER_PAGE = 4;
 const MIN_SHELVES = 2;
+const NO_ITEMS: ShelfItem[] = [];
+
+interface SpineDrag {
+  itemKey: string;
+  bookId: string;
+  overBookId: string | null;
+}
+
+function getSpineSlots(item: ShelfItem): number {
+  return item.kind === 'cover' ? TURNED_COVER_SLOTS : 1;
+}
+
+/** The book that follows the pointer. A single spine stands in for its whole series. */
+function DragPreview({ item, book }: { item: ShelfItem; book: Book }) {
+  const volumeCount = item.kind === 'spine' ? getBookOwnedVolumes(book).length : 1;
+  const Face = item.kind === 'cover' ? CoverFace : SpineFace;
+  const size = item.kind === 'cover' ? { width: 100, height: 150 } : getSpineFormat(book);
+
+  return (
+    <div
+      aria-hidden="true"
+      className="book-drag-preview"
+      style={{ width: size.width, height: size.height }}
+    >
+      <Face book={book} volumeNumber={item.volumeNumber} titleIndex={item.titleIndex} />
+      {volumeCount > 1 && <span className="book-drag-count">{volumeCount} vols</span>}
+    </div>
+  );
+}
 
 export function Bookshelf({
   books,
@@ -47,6 +85,10 @@ export function Bookshelf({
   activeStatus,
 }: BookshelfProps) {
   const [currentPage, setCurrentPage] = useState(1);
+  // In spine view, the titles whose spines are each folded into a single cover.
+  const [turnedBookIds, setTurnedBookIds] = useState<ReadonlySet<string>>(() => new Set());
+  // The title just turned, so its page can be followed if it moves onto another one.
+  const [bookIdToFollow, setBookIdToFollow] = useState<string | null>(null);
   const [prevFilterKey, setPrevFilterKey] = useState(() => `${shelfMode}-${activeStatus}-${books.length}`);
 
   const currentFilterKey = `${shelfMode}-${activeStatus}-${books.length}`;
@@ -57,9 +99,10 @@ export function Bookshelf({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(0);
-  const [hoveredBook, setHoveredBook] = useState<HoveredBookState | null>(null);
+  const hoverLayerRef = useRef<BookHoverLayerHandle>(null);
 
-  useEffect(() => {
+  // Runs before paint, so books are placed once at the real width and don't slide on load.
+  useLayoutEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
@@ -89,6 +132,8 @@ export function Bookshelf({
     return Math.max(1, Math.floor((usableWidth + 12) / 112));
   }, [usableWidth]);
 
+  const spinesPerRow = Math.max(1, Math.floor(usableWidth / SPINE_SLOT_WIDTH));
+
   const fullRowCoverGap = useMemo(() => {
     if (maxCoversPerRow <= 1) return 14;
     const available = usableWidth - maxCoversPerRow * 100;
@@ -103,14 +148,14 @@ export function Bookshelf({
       const allOwnedVolumes = getBookOwnedVolumes(book);
       const readSet = new Set(getBookReadVolumes(book));
 
-      if (shelfMode === 'full-cover') {
-        const lowestVol =
-          allOwnedVolumes.length > 0
-            ? allOwnedVolumes.includes(1)
-              ? 1
-              : (allOwnedVolumes[0] ?? 1)
-            : 1;
+      const lowestVol =
+        allOwnedVolumes.length > 0
+          ? allOwnedVolumes.includes(1)
+            ? 1
+            : (allOwnedVolumes[0] ?? 1)
+          : 1;
 
+      if (shelfMode === 'full-cover') {
         items.push({
           key: `cover-${book.id}-vol-${lowestVol}`,
           kind: 'cover',
@@ -124,8 +169,25 @@ export function Bookshelf({
             ? allOwnedVolumes.filter((v) => getVolumeStatus(book, v, readSet) === activeStatus)
             : allOwnedVolumes;
 
+        const isShown =
+          volumeNumbers.length > 0 ||
+          !activeStatus ||
+          activeStatus === 'all' ||
+          book.status === activeStatus;
+
+        if (turnedBookIds.has(book.id) && isShown) {
+          items.push({
+            key: `spine-${book.id}-turned`,
+            kind: 'cover',
+            book,
+            volumeNumber: lowestVol,
+            titleIndex,
+          });
+          continue;
+        }
+
         if (volumeNumbers.length === 0) {
-          if (!activeStatus || activeStatus === 'all' || book.status === activeStatus) {
+          if (isShown) {
             items.push({
               key: `spine-${book.id}-vol-none`,
               kind: 'spine',
@@ -154,9 +216,9 @@ export function Bookshelf({
     let currentWidth = 0;
 
     for (const item of items) {
-      const currIsCover = item.kind === 'cover';
-      const baseWidth = currIsCover ? 100 : SPINE_SLOT_WIDTH;
-      const minGap = currentShelf.length === 0 ? 0 : (currIsCover ? 12 : 0);
+      const isCoverMode = shelfMode === 'full-cover';
+      const baseWidth = isCoverMode ? 100 : getSpineSlots(item) * SPINE_SLOT_WIDTH;
+      const minGap = isCoverMode && currentShelf.length > 0 ? 12 : 0;
       const additionalWidth = baseWidth + minGap;
 
       if (currentShelf.length > 0 && currentWidth + additionalWidth > usableWidth) {
@@ -174,7 +236,15 @@ export function Bookshelf({
     }
 
     return rows;
-  }, [books, usableWidth, shelfMode, activeStatus]);
+  }, [books, usableWidth, shelfMode, activeStatus, turnedBookIds]);
+
+  if (bookIdToFollow !== null) {
+    const rowIndex = allRows.findIndex((row) =>
+      row.some((item) => item.book?.id === bookIdToFollow)
+    );
+    setBookIdToFollow(null);
+    if (rowIndex >= 0) setCurrentPage(Math.floor(rowIndex / MAX_ROWS_PER_PAGE) + 1);
+  }
 
   const totalPages = Math.max(1, Math.ceil(allRows.length / MAX_ROWS_PER_PAGE));
   if (currentPage > totalPages) {
@@ -194,12 +264,13 @@ export function Bookshelf({
   }, [allRows, safeCurrentPage]);
 
   const handlePageChange = useCallback((nextPage: number | ((prev: number) => number)) => {
-    setHoveredBook(null);
+    hoverLayerRef.current?.show(null);
     setCurrentPage(nextPage);
   }, []);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, {
+    // Not PointerSensor: it also claims touches, so the TouchSensor would never start.
+    useSensor(MouseSensor, {
       activationConstraint: {
         distance: 4,
       },
@@ -213,16 +284,79 @@ export function Bookshelf({
     useSensor(KeyboardSensor)
   );
 
-  const bookIds = useMemo(() => books.map((b) => b.id), [books]);
+  const sortableIds = useMemo(() => books.map((b) => b.id), [books]);
+
+  const glideFromScreen = useBookGlide(
+    containerRef,
+    currentTiers,
+    `${shelfMode}-${safeCurrentPage}-${containerWidth}`
+  );
+
+  // Spine view finds the drop target itself. With a drop zone on every spine, the whole
+  // shelf would re-render each time the pointer crossed onto another book.
+  const [spineDrag, setSpineDrag] = useState<SpineDrag | null>(null);
+  const bookSpotsRef = useRef<BookSpot[]>([]);
+
+  const findSpineTarget = useCallback(({ activatorEvent, delta }: DragMoveEvent) => {
+    const start = getEventCoordinates(activatorEvent);
+    // `delta` includes scrolling, so it matches the spots measured as the drag began.
+    return start
+      ? findNearestBookId(bookSpotsRef.current, start.x + delta.x, start.y + delta.y)
+      : null;
+  }, []);
+
+  const handleDragStart = useCallback(
+    ({ active }: DragStartEvent) => {
+      hoverLayerRef.current?.show(null);
+      if (shelfMode !== 'full-spine') return;
+      bookSpotsRef.current = Array.from(
+        containerRef.current?.querySelectorAll<HTMLElement>('[data-item-key]') ?? [],
+        (el) => ({ bookId: el.dataset.bookId!, rect: el.getBoundingClientRect() })
+      );
+      setSpineDrag({
+        itemKey: String(active.id),
+        bookId: String(active.data.current?.bookId),
+        overBookId: null,
+      });
+    },
+    [shelfMode]
+  );
+
+  const handleDragMove = useCallback(
+    (event: DragMoveEvent) => {
+      if (shelfMode !== 'full-spine') return;
+      const overBookId = findSpineTarget(event);
+      setSpineDrag((prev) =>
+        prev && prev.overBookId !== overBookId ? { ...prev, overBookId } : prev
+      );
+    },
+    [shelfMode, findSpineTarget]
+  );
+
+  const settleBooks = useCallback(
+    (activeId: string) => {
+      glideFromScreen(activeId, document.querySelector('.book-drag-preview'));
+      setSpineDrag(null);
+    },
+    [glideFromScreen]
+  );
+
+  const handleDragCancel = useCallback(
+    ({ active }: DragCancelEvent) => settleBooks(String(active.id)),
+    [settleBooks]
+  );
 
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
-      const { active, over } = event;
-      if (over && active.id !== over.id) {
-        onReorderBooks?.(String(active.id), String(over.id));
+      settleBooks(String(event.active.id));
+      const sourceId = event.active.data.current?.bookId;
+      const targetId =
+        shelfMode === 'full-spine' ? findSpineTarget(event) : event.over?.data.current?.bookId;
+      if (sourceId && targetId && sourceId !== targetId) {
+        onReorderBooks?.(String(sourceId), String(targetId));
       }
     },
-    [onReorderBooks]
+    [shelfMode, findSpineTarget, settleBooks, onReorderBooks]
   );
 
   const handleHoverBook = useCallback(
@@ -232,7 +366,7 @@ export function Bookshelf({
       element: HTMLElement,
       titleIndex?: number
     ) => {
-      setHoveredBook({
+      hoverLayerRef.current?.show({
         book,
         volumeNumber,
         titleIndex,
@@ -244,36 +378,107 @@ export function Bookshelf({
   );
 
   const handleLeaveBook = useCallback(() => {
-    setHoveredBook(null);
+    hoverLayerRef.current?.show(null);
+  }, []);
+
+  const handleTurnBook = useCallback((bookId: string) => {
+    hoverLayerRef.current?.show(null);
+    setTurnedBookIds((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(bookId)) next.add(bookId);
+      return next;
+    });
+    setBookIdToFollow(bookId);
   }, []);
 
   const handleSelectBookFromShelf = useCallback(
     (book: Book) => {
-      setHoveredBook(null);
+      hoverLayerRef.current?.show(null);
       onSelectBook?.(book);
     },
     [onSelectBook]
   );
 
-  const activeHover =
-    hoveredBook &&
-    hoveredBook.shelfMode === shelfMode &&
-    books.some((b) => b.id === hoveredBook.book.id)
-      ? hoveredBook
-      : null;
+  const draggedItem = spineDrag
+    ? currentTiers.flat().find((item) => item.key === spineDrag.itemKey)
+    : undefined;
 
-  if (totalBooksCount > 0 && books.length === 0) {
+  const dropMarker = useMemo((): DropMarker | null => {
+    if (!spineDrag?.overBookId || spineDrag.overBookId === spineDrag.bookId) return null;
+    const { bookId, overBookId } = spineDrag;
+    const targetItems = currentTiers.flat().filter((item) => item.book?.id === overBookId);
+    // Moving a title later puts it after the target, and moving it earlier puts it before.
+    const isMovingLater =
+      books.findIndex((b) => b.id === bookId) < books.findIndex((b) => b.id === overBookId);
+    const markedItem = isMovingLater ? targetItems[targetItems.length - 1] : targetItems[0];
+    return markedItem
+      ? { itemKey: markedItem.key, edge: isMovingLater ? 'after' : 'before' }
+      : null;
+  }, [spineDrag, currentTiers, books]);
+
+  const isEmpty = allRows.every((row) => row.length === 0);
+  const isLibraryEmpty = totalBooksCount === 0;
+  const isMeasured = containerWidth > 0;
+  const lastTier = currentTiers[currentTiers.length - 1];
+  const decoration = isEmpty || !isMeasured
+    ? null
+    : pickShelfDecoration(
+        {
+          shelfMode,
+          itemCount:
+            shelfMode === 'full-cover'
+              ? lastTier.length
+              : lastTier.reduce((slots, item) => slots + getSpineSlots(item), 0),
+          usableWidth,
+          itemsPerRow: shelfMode === 'full-cover' ? maxCoversPerRow : spinesPerRow,
+          coverGap: fullRowCoverGap,
+        },
+        lastTier[0]?.key ?? currentTiers[0][0]?.key ?? ''
+      );
+
+  const shelves = currentTiers.map((shelfItems, tierIndex) => {
+    const isLastTier = tierIndex === currentTiers.length - 1;
+    const hasItem = (matches: (item: ShelfItem) => boolean) => shelfItems.some(matches);
+
     return (
-      <div className="relative w-full rounded-2xl bg-bookshelf-bg border border-shell-border/80 py-10 px-4 shadow-[inset_0_2px_6px_rgba(90,55,20,0.04)]">
-        <EmptyState onClearFilter={onClearFilter} activeStatus={activeStatus} />
-      </div>
+      <BookshelfTier
+        key={`tier-${safeCurrentPage}-${tierIndex}`}
+        items={isMeasured ? shelfItems : NO_ITEMS}
+        isLastTier={isLastTier}
+        shelfMode={shelfMode}
+        maxCoversPerRow={maxCoversPerRow}
+        spinesPerRow={spinesPerRow}
+        fullRowCoverGap={fullRowCoverGap}
+        onSelectBook={handleSelectBookFromShelf}
+        onHoverBook={handleHoverBook}
+        onLeaveBook={handleLeaveBook}
+        onTurnBook={handleTurnBook}
+        canDrag={onReorderBooks !== undefined}
+        draggedBookId={
+          spineDrag && hasItem((item) => item.book?.id === spineDrag.bookId)
+            ? spineDrag.bookId
+            : undefined
+        }
+        dropMarker={
+          dropMarker && hasItem((item) => item.key === dropMarker.itemKey) ? dropMarker : null
+        }
+        decoration={isLastTier ? decoration : null}
+      >
+        {isEmpty && tierIndex === 0 && (
+          <EmptyState
+            onClearFilter={isLibraryEmpty ? undefined : onClearFilter}
+            activeStatus={activeStatus}
+            isLibraryEmpty={isLibraryEmpty}
+          />
+        )}
+      </BookshelfTier>
     );
-  }
+  });
 
   return (
     <div ref={containerRef} className="relative z-0 flex flex-col w-full select-none">
       <div className="relative w-full recessed-bookcase-frame overflow-hidden rounded-[3px]">
-        <div className="relative h-2 md:h-2.5 w-full wood-grain-horizontal border-b border-[#74421b]/40 z-30">
+        <div className="relative h-3.5 md:h-4 w-full wood-grain-horizontal shelf-top-board z-30">
           <div className="timber-grain-horizontal" />
         </div>
 
@@ -286,27 +491,24 @@ export function Bookshelf({
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
+              onDragStart={handleDragStart}
+              onDragMove={handleDragMove}
+              onDragCancel={handleDragCancel}
               onDragEnd={handleDragEnd}
             >
-              <SortableContext
-                items={bookIds}
-                strategy={rectSortingStrategy}
-              >
-                {currentTiers.map((shelfItems, tierIndex) => (
-                  <BookshelfTier
-                    key={`tier-${safeCurrentPage}-${tierIndex}`}
-                    items={shelfItems}
-                    isLastTier={tierIndex === currentTiers.length - 1}
-                    shelfMode={shelfMode}
-                    maxCoversPerRow={maxCoversPerRow}
-                    fullRowCoverGap={fullRowCoverGap}
-                    onSelectBook={handleSelectBookFromShelf}
-                    onHoverBook={handleHoverBook}
-                    onLeaveBook={handleLeaveBook}
-                    onReorderBooks={onReorderBooks}
-                  />
-                ))}
-              </SortableContext>
+              {shelfMode === 'full-cover' ? (
+                <SortableContext items={sortableIds} strategy={rectSortingStrategy}>
+                  {shelves}
+                </SortableContext>
+              ) : (
+                shelves
+              )}
+
+              {shelfMode === 'full-spine' && (
+                <DragOverlay dropAnimation={null}>
+                  {draggedItem?.book && <DragPreview item={draggedItem} book={draggedItem.book} />}
+                </DragOverlay>
+              )}
             </DndContext>
           </div>
 
@@ -320,9 +522,12 @@ export function Bookshelf({
         </div>
       </div>
 
-      {activeHover && (
-        <BookHoverCard key={activeHover.book.id} hovered={activeHover} />
-      )}
+      <BookHoverLayer
+        ref={hoverLayerRef}
+        books={books}
+        shelfMode={shelfMode}
+        isHidden={spineDrag !== null}
+      />
 
       {totalPages > 1 && (
         <nav

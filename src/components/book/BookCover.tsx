@@ -1,163 +1,139 @@
 import { memo, useState } from 'react';
-import { motion } from 'motion/react';
+import { useDraggable } from '@dnd-kit/core';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { type Book } from '../../types/book';
 import { getSpinePalette } from '../../utils/spineUtils';
+import { BookButton, type ShelfBookProps } from './BookButton';
+import { withoutKeyboard } from './bookDrag';
 
-interface BookCoverProps {
+interface CoverFaceProps {
   book: Book;
   volumeNumber?: number;
   titleIndex?: number;
-  onSelectBook?: (book: Book) => void;
-  onHoverBook?: (
-    book: Book,
-    volumeNumber: number | undefined,
-    element: HTMLElement,
-    titleIndex?: number
-  ) => void;
-  onLeaveBook?: () => void;
-  onReorderBooks?: (sourceBookId: string, targetBookId: string) => void;
 }
 
-const MAX_TITLE_CHARS = 10;
-
-function truncateTitle(title: string, maxChars = MAX_TITLE_CHARS): string {
-  const trimmed = title.trim();
-  if (trimmed.length <= maxChars) return trimmed;
-  return `${trimmed.slice(0, maxChars)}...`;
+function getReadingPercent(book: Book): number {
+  if (book.totalVolumes && book.totalVolumes > 0) {
+    const percent = Math.round(((book.volume || 1) / book.totalVolumes) * 100);
+    return Math.min(100, Math.max(12, percent));
+  }
+  return book.chapter ? 40 : 25;
 }
 
-export const BookCover = memo(function BookCover({
+/** Memoised on its own, so covers making room during a drag only move, not redraw. */
+export const CoverFace = memo(function CoverFace({
   book,
   volumeNumber,
   titleIndex,
-  onSelectBook,
-  onHoverBook,
-  onLeaveBook,
-  onReorderBooks,
-}: BookCoverProps) {
+}: CoverFaceProps) {
   const [imageError, setImageError] = useState(false);
-
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({
-    id: book.id,
-    disabled: !onReorderBooks,
-  });
-
-  const sortableStyle: React.CSSProperties = {
-    transform: CSS.Translate.toString(transform),
-    transition,
-  };
-
-  const handleClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onSelectBook?.(book);
-  };
-
-  const palette = !book.coverUrl || imageError ? getSpinePalette(book, titleIndex, undefined, volumeNumber) : undefined;
-  const displayTitle = truncateTitle(book.title);
-  const volLabel = volumeNumber ? `Vol. ${volumeNumber}` : 'Vol. 1';
+  const palette =
+    !book.coverUrl || imageError
+      ? getSpinePalette(book, titleIndex, undefined, volumeNumber)
+      : undefined;
 
   return (
-    <motion.button
-      type="button"
-      ref={setNodeRef}
-      style={sortableStyle}
-      layout="position"
-      whileHover={isDragging ? undefined : { y: -4, scale: 1.02 }}
-      transition={{ type: 'spring', stiffness: 450, damping: 28 }}
-      aria-label={`${book.title} (${volLabel})`}
-      onClick={handleClick}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onSelectBook?.(book);
-        }
-      }}
-      onMouseEnter={(e) => {
-        if (!isDragging) {
-          onHoverBook?.(book, volumeNumber, e.currentTarget, titleIndex);
-        }
-      }}
-      onMouseLeave={() => onLeaveBook?.()}
-      className={`shrink-0 w-25 h-37.5 aspect-2/3 relative select-none rounded-[3px] touch-manipulation focus-visible:outline-2 focus-visible:outline-plank-edge focus-visible:outline-offset-2 text-left p-0 border-0 bg-transparent block ${
-        onReorderBooks ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
-      } ${
+    <div className="book-face w-full h-full rounded-[3px] ring-1 ring-black/8 overflow-hidden relative">
+      {book.coverUrl && !imageError ? (
+        <img
+          src={book.coverUrl}
+          alt={`Cover of ${book.title}`}
+          width={100}
+          height={150}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          draggable={false}
+          onError={() => setImageError(true)}
+          className="w-full h-full block object-cover rounded-[3px] pointer-events-none select-none"
+        />
+      ) : (
+        <div
+          className="w-full h-full flex flex-col items-center justify-center p-2 text-center select-none"
+          style={{ backgroundColor: palette?.bg ?? '#A68C75', color: palette?.text ?? '#221E1B' }}
+        >
+          <span className="text-[11px] font-bold leading-tight line-clamp-4">{book.title}</span>
+          {volumeNumber && (
+            <span className="text-[9.5px] font-medium opacity-80 mt-1">Vol. {volumeNumber}</span>
+          )}
+        </div>
+      )}
+
+      <div className="absolute inset-y-0 left-0 w-2 pointer-events-none bg-linear-to-r from-white/25 via-white/8 to-transparent z-15" />
+
+      {book.status === 'reading' && (
+        <div className="absolute bottom-0 inset-x-0 h-0.5 bg-black/40 z-20 overflow-hidden">
+          <div className="h-full bg-amber-400" style={{ width: `${getReadingPercent(book)}%` }} />
+        </div>
+      )}
+    </div>
+  );
+});
+
+type CoverButtonProps = Omit<React.ComponentProps<typeof BookButton>, 'label' | 'children'>;
+
+function CoverButton({ className, isDragging, ...props }: CoverButtonProps) {
+  const { book, volumeNumber, titleIndex } = props;
+
+  return (
+    <BookButton
+      {...props}
+      isDragging={isDragging}
+      label={`${book.title} (Vol. ${volumeNumber || 1})`}
+      className={`w-25 h-37.5 aspect-2/3 rounded-[3px] ${
         isDragging
           ? 'opacity-35 scale-95 z-40 shadow-2xl ring-2 ring-[#8C5828]'
-          : 'z-10 group hover:z-30'
-      }`}
-      {...(onReorderBooks ? attributes : {})}
-      {...(onReorderBooks ? listeners : {})}
+          : 'book-liftable z-10 hover:z-30'
+      } ${className}`}
     >
-      <div className="absolute -bottom-0.5 inset-x-2 h-1 bg-[#3a1d08]/22 blur-[1px] rounded-full pointer-events-none z-0 shadow-[0_1px_2.5px_rgba(45,20,5,0.16)] transition-all duration-200 group-hover:opacity-20" />
+      <CoverFace book={book} volumeNumber={volumeNumber} titleIndex={titleIndex} />
+    </BookButton>
+  );
+}
 
-      <div className="w-full h-full rounded-[3px] shadow-[0_2px_6px_rgba(25,12,3,0.18),1px_0_3px_rgba(25,12,3,0.10)] ring-1 ring-black/8 overflow-hidden relative z-10 book-cover-hover-physics">
-        {book.coverUrl && !imageError ? (
-          <img
-            src={book.coverUrl}
-            alt={`Cover of ${book.title}`}
-            width={100}
-            height={150}
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            draggable={false}
-            onError={() => setImageError(true)}
-            className="w-full h-full block object-cover rounded-[3px] pointer-events-none select-none"
-          />
-        ) : (
-          <div
-            className="w-full h-full flex flex-col items-center justify-center p-2 text-center select-none"
-            style={{ backgroundColor: palette?.bg ?? '#A68C75', color: palette?.text ?? '#221E1B' }}
-          >
-            <span className="text-[11px] font-bold leading-tight line-clamp-4">
-              {book.title}
-            </span>
-            {volumeNumber && (
-              <span className="text-[9.5px] font-medium opacity-80 mt-1">
-                Vol. {volumeNumber}
-              </span>
-            )}
-          </div>
-        )}
+/** A cover in cover view. The covers around it make room while it is dragged. */
+export const BookCover = memo(function BookCover(props: ShelfBookProps) {
+  const { book, canDrag } = props;
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: book.id,
+    data: { bookId: book.id },
+    disabled: { draggable: !canDrag, droppable: !canDrag },
+    // useBookGlide settles the books once the order changes.
+    animateLayoutChanges: () => false,
+  });
 
-        <div className="absolute inset-y-0 left-0 w-2 pointer-events-none bg-linear-to-r from-white/25 via-white/8 to-transparent z-15" />
+  return (
+    <CoverButton
+      {...props}
+      isDragging={isDragging}
+      className=""
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      dragRef={setNodeRef}
+      dragProps={canDrag ? { ...attributes, ...listeners } : undefined}
+    />
+  );
+});
 
-        {book.status === 'reading' && (
-          <div className="absolute bottom-0 inset-x-0 h-0.5 bg-black/40 z-20 overflow-hidden">
-            <div
-              className="h-full bg-amber-400"
-              style={{
-                width: `${(() => {
-                  const seriesTotal =
-                    book.totalVolumes && book.totalVolumes > 0
-                      ? book.totalVolumes
-                      : undefined;
-                  return seriesTotal && seriesTotal > 0
-                    ? Math.min(100, Math.max(12, Math.round(((book.volume || 1) / seriesTotal) * 100)))
-                    : (book.chapter ? 40 : 25);
-                })()}%`,
-              }}
-            />
-          </div>
-        )}
+/** In spine view, the cover that stands in for all of a title's spines. */
+export const TurnedCover = memo(function TurnedCover({
+  isSeriesDragging,
+  ...bookProps
+}: ShelfBookProps) {
+  const { itemKey, book, canDrag } = bookProps;
+  const { listeners, setNodeRef } = useDraggable({
+    id: itemKey,
+    data: { bookId: book.id },
+    disabled: !canDrag,
+  });
 
-        {!onHoverBook && (
-          <div className="absolute top-1.5 left-1.5 max-w-[calc(100%-12px)] z-20 opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none">
-            <span className="block bg-black/80 backdrop-blur-xs text-white text-[9.5px] font-sans font-medium px-1.5 py-0.5 rounded-xs leading-tight shadow-xs border border-white/15 truncate">
-              {displayTitle} {volumeNumber ? `• Vol. ${volumeNumber}` : ''}
-            </span>
-          </div>
-        )}
-      </div>
-    </motion.button>
+  return (
+    <CoverButton
+      {...bookProps}
+      isDragging={isSeriesDragging}
+      className="book-turned mx-1 -mt-1"
+      dragRef={setNodeRef}
+      dragProps={canDrag ? withoutKeyboard(listeners) : undefined}
+    />
   );
 });

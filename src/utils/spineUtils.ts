@@ -22,6 +22,9 @@ export const DEFAULT_SPINE_FORMAT: SpineFormat = {
 
 export const SPINE_SLOT_WIDTH = DEFAULT_SPINE_FORMAT.width;
 
+/** In spine view, a title turned into its cover takes the room of this many spines. */
+export const TURNED_COVER_SLOTS = 3;
+
 export const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
 export function isValidHexColor(hex: string): boolean {
   return HEX_COLOR_REGEX.test(hex);
