@@ -4,8 +4,7 @@ import { BookCover, TurnedCover } from '../book/BookCover';
 import { BookSpine } from '../book/BookSpine';
 import type { DropEdge } from '../book/bookDrag';
 import { SPINE_SLOT_WIDTH } from '../../utils/spineUtils';
-import { getRowTilts, type ShelfDecorationKind } from '../../utils/shelfDecor';
-import { ShelfDecoration } from './ShelfDecorations';
+import { getRowTilts } from '../../utils/shelfDecor';
 
 export interface ShelfItem {
   key: string;
@@ -41,7 +40,6 @@ interface BookshelfTierProps {
   canDrag: boolean;
   draggedBookId?: string;
   dropMarker?: DropMarker | null;
-  decoration?: ShelfDecorationKind | null;
   children?: ReactNode;
 }
 
@@ -61,7 +59,6 @@ export const BookshelfTier = memo(function BookshelfTier({
   canDrag,
   draggedBookId,
   dropMarker,
-  decoration,
   children,
 }: BookshelfTierProps) {
   const tilts = useMemo(() => getRowTilts(items.map((item) => item.key)), [items]);
@@ -137,7 +134,6 @@ export const BookshelfTier = memo(function BookshelfTier({
               );
             })}
           </div>
-          {decoration && <ShelfDecoration kind={decoration} />}
         </div>
 
         <div className="shelf-plank-3d relative z-10 w-full">

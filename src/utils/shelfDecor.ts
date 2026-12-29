@@ -1,20 +1,6 @@
-import type { ShelfDisplayMode } from '../types/book.ts';
-import { SPINE_SLOT_WIDTH, hashString } from './spineUtils.ts';
+import { hashString } from './spineUtils.ts';
 
-export type ShelfDecorationKind = 'cat' | 'mug' | 'books';
-
-export const DECORATION_WIDTHS: Record<ShelfDecorationKind, number> = {
-  cat: 128,
-  books: 84,
-  mug: 50,
-};
-
-const MIN_EMPTY_SLOTS = 3;
-const COVER_WIDTH = 100;
 const MIN_BOOKS_FOR_TWO_TILTS = 5;
-
-/** Room kept between the decoration and the last book, plus its inset from the shelf edge. */
-const DECORATION_CLEARANCE = 24;
 
 /** Spreads out neighbouring hashes, since IDs are often sequential numbers. */
 function mixHash(value: string): number {
@@ -49,32 +35,4 @@ export function getRowTilts(keys: string[]): Map<string, number> {
   }
 
   return tilts;
-}
-
-interface LastRowSpace {
-  shelfMode: ShelfDisplayMode;
-  itemCount: number;
-  usableWidth: number;
-  itemsPerRow: number;
-  coverGap: number;
-}
-
-/** Returns a decoration that fits beside the last book, or null for an empty row or no room. */
-export function pickShelfDecoration(space: LastRowSpace, seed: string): ShelfDecorationKind | null {
-  const { shelfMode, itemCount, usableWidth, itemsPerRow, coverGap } = space;
-
-  if (itemCount === 0) return null;
-
-  const emptySlots = itemsPerRow - itemCount;
-  if (emptySlots < MIN_EMPTY_SLOTS) return null;
-
-  const freeWidth =
-    shelfMode === 'full-cover'
-      ? usableWidth - itemCount * (COVER_WIDTH + coverGap)
-      : emptySlots * SPINE_SLOT_WIDTH;
-
-  const fitting = (Object.keys(DECORATION_WIDTHS) as ShelfDecorationKind[]).filter(
-    (kind) => DECORATION_WIDTHS[kind] + DECORATION_CLEARANCE <= freeWidth
-  );
-  return fitting.length > 0 ? fitting[mixHash(seed) % fitting.length] : null;
 }

@@ -30,7 +30,6 @@ import { CoverFace } from '../book/BookCover';
 import { SpineFace } from '../book/BookSpine';
 import { findNearestBookId, type BookSpot } from '../book/bookDrag';
 import { getShelfBooks, useBookGlide } from '../../hooks/useBookGlide';
-import { pickShelfDecoration } from '../../utils/shelfDecor';
 import { BookshelfPagination } from './BookshelfPagination';
 import { useDragPageTurn, type Point } from '../../hooks/useDragPageTurn';
 
@@ -505,22 +504,6 @@ export function Bookshelf({
   const isEmpty = allRows.every((row) => row.length === 0);
   const isLibraryEmpty = totalBooksCount === 0;
   const isMeasured = containerWidth > 0;
-  const lastTier = currentTiers[currentTiers.length - 1];
-  const decoration = !isMeasured
-    ? null
-    : pickShelfDecoration(
-        {
-          shelfMode,
-          itemCount:
-            shelfMode === 'full-cover'
-              ? lastTier.length
-              : lastTier.reduce((slots, item) => slots + getSpineSlots(item), 0),
-          usableWidth,
-          itemsPerRow: shelfMode === 'full-cover' ? maxCoversPerRow : spinesPerRow,
-          coverGap: fullRowCoverGap,
-        },
-        lastTier[0]?.key ?? ''
-      );
 
   // Phones only have room for one page either side of the current one.
   const pageReach = containerWidth >= 560 ? 2 : 1;
@@ -558,7 +541,6 @@ export function Bookshelf({
         dropMarker={
           dropMarker && hasItem((item) => item.key === dropMarker.itemKey) ? dropMarker : null
         }
-        decoration={isLastTier ? decoration : null}
       >
         {isEmpty && !isParked && tierIndex === 0 && (
           <EmptyState

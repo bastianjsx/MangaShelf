@@ -5,7 +5,7 @@ import { getCatalogueId, isDemoBook } from './data/demoLibrary';
 import { DemoBanner } from './components/DemoBanner';
 import { Header } from './components/layout/Header';
 import { Bookshelf } from './components/bookshelf/Bookshelf';
-import { WindowShadow } from './components/bookshelf/ShelfDecorations';
+import { WindowShadow } from './components/bookshelf/WindowShadow';
 import { BookDetailModal } from './components/book/BookDetailModal';
 import { AniListLoginModal } from './components/auth/AniListLoginModal';
 import { useAniListAuth } from './hooks/useAniListAuth';

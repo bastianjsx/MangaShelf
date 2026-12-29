@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { DECORATION_WIDTHS, getRowTilts, pickShelfDecoration } from './shelfDecor.ts';
+import { getRowTilts } from './shelfDecor.ts';
 
 const keysOf = (n: number, offset = 0) =>
   Array.from({ length: n }, (_, i) => `anilist-${30000 + offset + i}`);
@@ -29,40 +29,5 @@ describe('getRowTilts', () => {
       const [a, b] = [...getRowTilts(keys).keys()].map((k) => keys.indexOf(k));
       assert.ok(Math.abs(a - b) > 1);
     }
-  });
-});
-
-describe('pickShelfDecoration', () => {
-  const covers = { shelfMode: 'full-cover' as const, usableWidth: 1180, itemsPerRow: 10, coverGap: 20 };
-  const spines = { ...covers, shelfMode: 'full-spine' as const, itemsPerRow: 32 };
-
-  it('needs at least 3 empty cover spaces', () => {
-    assert.equal(pickShelfDecoration({ ...covers, itemCount: 10 }, 'a'), null);
-    assert.equal(pickShelfDecoration({ ...covers, itemCount: 8 }, 'a'), null);
-    assert.ok(pickShelfDecoration({ ...covers, itemCount: 7 }, 'a'));
-  });
-
-  it('only picks decorations that fit beside the last spine', () => {
-    for (let itemCount = 1; itemCount <= 32; itemCount++) {
-      const free = (32 - itemCount) * 36;
-      for (const seed of keysOf(20)) {
-        const kind = pickShelfDecoration({ ...spines, itemCount }, seed);
-        if (free < 108) assert.equal(kind, null);
-        else assert.ok(kind && DECORATION_WIDTHS[kind] < free);
-      }
-    }
-  });
-
-  it('leaves a row without books undecorated', () => {
-    for (const space of [covers, spines]) {
-      for (const seed of keysOf(60)) {
-        assert.equal(pickShelfDecoration({ ...space, itemCount: 0 }, seed), null);
-      }
-    }
-  });
-
-  it('can pick every decoration and is stable per seed', () => {
-    const kinds = new Set(keysOf(40).map((s) => pickShelfDecoration({ ...covers, itemCount: 2 }, s)));
-    assert.deepEqual([...kinds].sort(), ['books', 'cat', 'mug']);
   });
 });
